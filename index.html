@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CardPicker SG — Smart Card Assessor</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            surface: '#12151C',
+            card: '#181C26',
+            elevated: '#1F2432',
+            borderSubtle: 'rgba(255,255,255,0.08)',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0B0D12;
+      color: #F3F4F6;
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 999px; }
+    /* Remove number input spinners */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type="number"] { -moz-appearance: textfield; }
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .glass-glow {
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.08), 0 12px 32px -12px rgba(0,0,0,0.7);
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-24">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-[#0B0D12]/85 backdrop-blur-xl border-b border-white/10">
+    <div class="max-w-xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 via-teal-500 to-cyan-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <rect x="2" y="5" width="20" height="14" rx="2.5"></rect>
+            <path d="M2 10h20M6 15h4"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base font-bold tracking-tight text-white leading-tight">CardPicker <span class="text-emerald-400">SG</span></h1>
+          <p class="text-[11px] text-gray-400 font-medium">Personal Stack • Late 2026 / Q1 2027</p>
+        </div>
+      </div>
+
+      <!-- Promo Period Toggle -->
+      <div class="flex items-center bg-[#181C26] p-1 rounded-xl border border-white/10 text-[11px] font-semibold">
+        <button id="period-2026" onclick="setPeriod('2026')" class="px-2.5 py-1.5 rounded-lg transition-all text-white bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+          ≤31 Dec '26
+        </button>
+        <button id="period-2027" onclick="setPeriod('2027')" class="px-2.5 py-1.5 rounded-lg transition-all text-gray-400 hover:text-white border border-transparent">
+          ≥1 Jan '27
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-xl mx-auto px-4 pt-4 space-y-4">
+
+    <!-- ==================== TAB 1: ASSESSOR ==================== -->
+    <section id="tab-assess" class="space-y-4 fade-in">
+
+      <!-- Amount + Currency Card -->
+      <div class="bg-[#141821] rounded-2xl p-4 border border-white/10 glass-glow space-y-3">
+        <div class="flex items-center justify-between">
+          <label for="amount-input" class="text-xs font-semibold uppercase tracking-wider text-gray-400">Purchase Amount</label>
+          <div class="flex bg-[#0B0D12] p-0.5 rounded-lg border border-white/10 text-xs font-semibold">
+            <button id="cur-sgd" onclick="setCurrency('SGD')" class="px-3 py-1 rounded-md bg-white text-black transition-all">SGD</button>
+            <button id="cur-fcy" onclick="setCurrency('FCY')" class="px-3 py-1 rounded-md text-gray-400 hover:text-white transition-all">FCY (Overseas)</button>
+          </div>
+        </div>
+
+        <div class="flex items-baseline gap-2 border-b border-white/10 pb-2">
+          <span id="currency-prefix" class="text-xl font-bold text-gray-400">S$</span>
+          <input id="amount-input" type="number" inputmode="decimal" min="0" step="0.01" value="120"
+            oninput="renderRecommendation()"
+            class="w-full bg-transparent text-3xl sm:text-4xl font-extrabold text-white tracking-tight focus:outline-none placeholder-gray-600"
+            placeholder="0.00" />
+        </div>
+
+        <!-- Quick Amount Pills -->
+        <div class="flex flex-wrap gap-1.5 pt-0.5">
+          <button onclick="setQuickAmount(4)" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-medium text-gray-300 border border-white/5">$4</button>
+          <button onclick="setQuickAmount(25)" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-medium text-gray-300 border border-white/5">$25</button>
+          <button onclick="setQuickAmount(120)" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-medium text-gray-300 border border-white/5">$120</button>
+          <button onclick="setQuickAmount(500)" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-medium text-gray-300 border border-white/5">$500</button>
+          <button onclick="setQuickAmount(850)" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-medium text-gray-300 border border-white/5">$850</button>
+          <button onclick="setQuickAmount(1250)" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-medium text-gray-300 border border-white/5">$1,250</button>
+        </div>
+
+        <p id="fcy-note" class="hidden text-[11px] text-amber-300/90 flex items-center gap-1.5 pt-1">
+          <span>ℹ️</span> Enter approximate <strong>SGD equivalent</strong> so cap comparisons stay accurate.
+        </p>
+      </div>
+
+      <!-- Category Grid -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between px-1">
+          <span class="text-xs font-semibold uppercase tracking-wider text-gray-400">Category</span>
+          <span id="selected-category-label" class="text-xs font-medium text-emerald-400">Dining</span>
+        </div>
+        <div id="category-grid" class="grid grid-cols-3 gap-2">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+
+      <!-- Payment Method Toggle -->
+      <div class="space-y-2">
+        <span class="text-xs font-semibold uppercase tracking-wider text-gray-400 px-1">Payment Method</span>
+        <div id="method-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+
+      <!-- Instant Recommendation Card -->
+      <div id="recommendation-container" class="space-y-3 pt-1">
+        <!-- Rendered by JS -->
+      </div>
+
+      <!-- Quick Cap Adjuster Accordion -->
+      <details class="bg-[#141821] rounded-2xl border border-white/10 overflow-hidden group">
+        <summary class="px-4 py-3 flex items-center justify-between cursor-pointer select-none text-xs font-semibold text-gray-300 hover:text-white">
+          <span class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
+            </svg>
+            Adjust Remaining Monthly Caps (Optional)
+          </span>
+          <svg class="w-4 h-4 text-gray-500 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M19 9l-7 7-7-7"></path>
+          </svg>
+        </summary>
+        <div id="quick-cap-adjusters" class="px-4 pb-4 pt-1 space-y-3 border-t border-white/5">
+          <!-- Rendered by JS -->
+        </div>
+      </details>
+
+    </section>
+
+    <!-- ==================== TAB 2: TRACKER ==================== -->
+    <section id="tab-tracker" class="hidden space-y-4 fade-in">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-bold text-white">Monthly Cap Tracker</h2>
+          <p class="text-xs text-gray-400">Saved locally on your device</p>
+        </div>
+        <button onclick="openResetModal()" class="px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 text-xs font-semibold transition-all">
+          Reset Month
+        </button>
+      </div>
+
+      <div id="tracker-cards" class="space-y-3">
+        <!-- Rendered by JS -->
+      </div>
+
+      <!-- Recent Logs -->
+      <div class="bg-[#141821] rounded-2xl p-4 border border-white/10 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-400">Recent Logged Purchases</h3>
+          <span id="log-count" class="text-[11px] text-gray-500">0 entries</span>
+        </div>
+        <div id="recent-logs" class="space-y-2 max-h-64 overflow-y-auto">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: CHEAT SHEET ==================== -->
+    <section id="tab-cheatsheet" class="hidden space-y-4 fade-in">
+      <div>
+        <h2 class="text-lg font-bold text-white">Stack Cheat Sheet</h2>
+        <p class="text-xs text-gray-400">Your finalized late 2026 / Q1 2027 allocation rules</p>
+      </div>
+
+      <div class="space-y-2.5" id="cheatsheet-list">
+        <!-- Rendered by JS -->
+      </div>
+
+      <!-- Closing / Dormant Cards Notice -->
+      <div class="bg-[#141821] rounded-2xl p-4 border border-amber-500/20 space-y-2">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 text-[10px] font-bold uppercase tracking-wider">Closing Soon</span>
+          <span class="text-xs font-semibold text-white">Dormant / Slated for Closure</span>
+        </div>
+        <ul class="text-xs text-gray-400 space-y-1.5 list-disc list-inside">
+          <li><strong class="text-gray-200">UOB One Card:</strong> Cancel after closing UOB One Account (shift salary to OCBC 360). Use pending cashback first.</li>
+          <li><strong class="text-gray-200">HSBC TravelOne:</strong> Clear DragonPass visits & transfer points out before cancelling at the 12-month mark to avoid the S$196.20 fee.</li>
+          <li><strong class="text-gray-200">Trust Link:</strong> Keep dormant unless using FairPrice / Linkpoints promos (0.22% local / 0.05% FCY elsewhere).</li>
+        </ul>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Sticky Bottom Navigation Bar -->
+  <nav class="fixed bottom-0 left-0 right-0 z-30 bg-[#0B0D12]/90 backdrop-blur-xl border-t border-white/10">
+    <div class="max-w-xl mx-auto px-4 py-2 grid grid-cols-3 gap-2">
+      <button onclick="switchTab('assess')" id="nav-assess" class="flex flex-col items-center justify-center py-1.5 rounded-xl bg-emerald-500/15 text-emerald-400 transition-all">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+        </svg>
+        <span class="text-[11px] font-semibold mt-0.5">Assess</span>
+      </button>
+      <button onclick="switchTab('tracker')" id="nav-tracker" class="flex flex-col items-center justify-center py-1.5 rounded-xl text-gray-400 hover:text-white transition-all">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+        </svg>
+        <span class="text-[11px] font-semibold mt-0.5">Caps</span>
+      </button>
+      <button onclick="switchTab('cheatsheet')" id="nav-cheatsheet" class="flex flex-col items-center justify-center py-1.5 rounded-xl text-gray-400 hover:text-white transition-all">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path d="M4 6h16M4 10h16M4 14h16M4 18h16"></path>
+        </svg>
+        <span class="text-[11px] font-semibold mt-0.5">Cheat Sheet</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-xl bg-emerald-500 text-black text-xs font-bold shadow-xl">
+    Logged to tracker!
+  </div>
+
+  <!-- Custom Reset Confirmation Modal (No native confirm()) -->
+  <div id="reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="bg-[#181C26] border border-white/10 rounded-2xl p-5 max-w-sm w-full space-y-4 shadow-2xl">
+      <div>
+        <h3 class="text-base font-bold text-white">Reset Monthly Caps?</h3>
+        <p class="text-xs text-gray-400 mt-1">This will set all tracked card spend and recent logs back to S$0.00.</p>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="closeResetModal()" class="flex-1 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold text-gray-200">Cancel</button>
+        <button onclick="confirmResetMonth()" class="flex-1 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-xs font-bold text-white">Reset All</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ===================== STATE & CONSTANTS =====================
+    const STORAGE_KEY = 'cardpicker_sg_state_v1';
+
+    const DEFAULT_STATE = {
+      period: '2026', // '2026' (<= 31 Dec 2026) | '2027' (>= 1 Jan 2027)
+      currency: 'SGD', // 'SGD' | 'FCY'
+      category: 'dining',
+      method: 'contactless', // 'online' | 'contactless' | 'chip' | 'atm'
+      spend: {
+        uob_vs: 0,           // UOB Visa Signature (Petrol min 1000 / max 1200)
+        citi_rewards: 0,     // Citi Rewards MC (max 1000)
+        uob_ladys_dining: 0, // UOB Lady's Solitaire Dining (max 750)
+        uob_ladys_travel: 0  // UOB Lady's Solitaire Travel (max 750)
+      },
+      logs: []
+    };
+
+    const CAPS = {
+      uob_vs:           { name: 'UOB Visa Signature', sub: 'Petrol (min S$1,000)', max: 1200, min: 1000, color: 'from-blue-500 to-indigo-500', badge: 'text-blue-400 bg-blue-500/15' },
+      citi_rewards:     { name: 'Citi Rewards Mastercard', sub: 'Online, Delivery, Concerts, Apparel', max: 1000, min: 0, color: 'from-cyan-400 to-teal-500', badge: 'text-cyan-400 bg-cyan-500/15' },
+      uob_ladys_dining: { name: "UOB Lady's Solitaire (Dining)", sub: 'Restaurants, Cafés, Fast Food', max: 750, min: 0, color: 'from-pink-500 to-rose-500', badge: 'text-pink-400 bg-pink-500/15' },
+      uob_ladys_travel: { name: "UOB Lady's Solitaire (Travel)", sub: 'Flights, Hotels, OTAs, Duty-Free', max: 750, min: 0, color: 'from-purple-500 to-fuchsia-500', badge: 'text-purple-400 bg-purple-500/15' }
+    };
+
+    const CATEGORIES = [
+      { id: 'petrol', label: 'Petrol', icon: `<path d="M3 22V4a2 2 0 012-2h8a2 2 0 012 2v18M3 22h12M15 8h2a2 2 0 012 2v7a2 2 0 004 0V9l-3-3M6 7h6v4H6z"/>` },
+      { id: 'online_shopping', label: 'Online Shop', icon: `<path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4zM3 6h18M16 10a4 4 0 01-8 0"/>` },
+      { id: 'delivery_ride', label: 'Delivery / Ride', icon: `<path d="M5 17H4a2 2 0 01-2-2V5a2 2 0 012-2h11a2 2 0 012 2v3m-6 12a2 2 0 100-4 2 2 0 000 4zm8 0a2 2 0 100-4 2 2 0 000 4zm-4-7h5l3 3v4h-2"/>` },
+      { id: 'concerts', label: 'Concerts / Ent.', icon: `<path d="M2 9a3 3 0 010 6v2a2 2 0 002 2h16a2 2 0 002-2v-2a3 3 0 010-6V7a2 2 0 00-2-2H4a2 2 0 00-2 2v2zm11-4v14"/>` },
+      { id: 'apparel', label: 'Apparel / Dept', icon: `<path d="M20.38 3.46L16 2a4 4 0 01-8 0L3.62 3.46a2 2 0 00-1.34 2.23l.58 3.47a1 1 0 00.99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 002-2V10h2.15a1 1 0 00.99-.84l.58-3.47a2 2 0 00-1.34-2.23z"/>` },
+      { id: 'dining', label: 'Dining / Café', icon: `<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 002-2V2M7 2v20M21 15V2v0a5 5 0 00-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"/>` },
+      { id: 'travel', label: 'Travel / Hotels', icon: `<path d="M17.8 19.2L16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>` },
+      { id: 'fairprice', label: 'Supermarket', icon: `<circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 002 1.61h9.72a2 2 0 002-1.61L23 6H6"/>` },
+      { id: 'general', label: 'General Local', icon: `<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>` }
+    ];
+
+    const METHODS = [
+      { id: 'online', label: 'Online Entry' },
+      { id: 'contactless', label: 'Apple Pay / Tap' },
+      { id: 'chip', label: 'Physical Card' },
+      { id: 'atm', label: 'ATM / NETS / Cash' }
+    ];
+
+    const CHEATSHEET_ITEMS = [
+      { card: 'UOB Visa Signature', rate: '4 mpd', cap: 'Min S$1,000 / Max S$1,200 stmt mth', cats: 'Petrol (+ up to ~S$200 local contactless)', note: 'Unlocks 4 mpd once S$1,000 minimum is met.', accent: 'border-blue-500/30 bg-blue-500/5', badge: 'text-blue-300 bg-blue-500/20' },
+      { card: 'Citi Rewards Mastercard', rate: '4 mpd', cap: 'S$1,000 / stmt mth', cats: 'Online shopping, delivery, ride-hailing, concerts, in-store apparel/dept stores (MCC 5311, 5611–5699, 5948)', note: 'Enter card details directly (avoid in-app Apple Pay). NEVER use for Travel (0.4 mpd).', accent: 'border-cyan-500/30 bg-cyan-500/5', badge: 'text-cyan-300 bg-cyan-500/20' },
+      { card: "UOB Lady's Solitaire", rate: '4 mpd', cap: 'S$750 / cal mth per category', cats: 'Dining & Travel (flights, hotels, OTAs, duty-free)', note: 'For SGD Travel S$751–S$1,100 single charge, still beats Prestige. Over S$1,100 or split → Citi Prestige.', accent: 'border-pink-500/30 bg-pink-500/5', badge: 'text-pink-300 bg-pink-500/20' },
+      { card: 'Trust Freedom (Digital)', rate: '3% → VOO / 1.3 mpd', cap: '$0 FX fee (Uncapped)', cats: 'Overseas (FCY) spend via Apple Pay & online', note: '3% Stockback → VOO through 31 Dec 2026. Switches to 1.3 mpd Miles (S$5 blocks) from 1 Jan 2027. No Physical Card / ATM / NETS / Cash yet.', accent: 'border-emerald-500/30 bg-emerald-500/5', badge: 'text-emerald-300 bg-emerald-500/20' },
+      { card: 'Citi Prestige', rate: '1.3 / 2 mpd', cap: 'Uncapped', cats: 'Large Travel/Local overflow (>S$1,100)', note: '1.3 mpd local / 2 mpd FCY + complimentary travel insurance & 4th-night-free hotels.', accent: 'border-amber-500/30 bg-amber-500/5', badge: 'text-amber-300 bg-amber-500/20' },
+      { card: 'YouTrip / Revolut', rate: '0% FX fee', cap: 'S$400/mth ATM (YouTrip)', cats: 'Overseas ATM / NETS / Cash, taps < S$5, Physical Card kiosks', note: 'Essential Physical Card backup for Europe and avoids Trust S$5 rounding & 8% cash-advance fee.', accent: 'border-purple-500/30 bg-purple-500/5', badge: 'text-purple-300 bg-purple-500/20' },
+      { card: 'Trust Link', rate: 'Linkpoints', cap: 'NTUC promos', cats: 'Supermarket (FairPrice / Unity / Cheers / Kopitiam)', note: 'Weak 0.22% local / 0.05% FCY elsewhere. Keep parked unless hitting FairPrice min spend.', accent: 'border-gray-600/40 bg-white/[0.02]', badge: 'text-gray-300 bg-white/10' }
+    ];
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(DEFAULT_STATE),
+          ...parsed,
+          spend: { ...DEFAULT_STATE.spend, ...(parsed.spend || {}) },
+          logs: Array.isArray(parsed.logs) ? parsed.logs : []
+        };
+      } catch (e) {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    // ===================== UI ACTIONS =====================
+    function setPeriod(p) {
+      state.period = p;
+      saveState();
+      updatePeriodUI();
+      renderRecommendation();
+    }
+
+    function updatePeriodUI() {
+      const b26 = document.getElementById('period-2026');
+      const b27 = document.getElementById('period-2027');
+      if (state.period === '2026') {
+        b26.className = 'px-2.5 py-1.5 rounded-lg transition-all bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+        b27.className = 'px-2.5 py-1.5 rounded-lg transition-all text-gray-400 hover:text-white border border-transparent';
+      } else {
+        b27.className = 'px-2.5 py-1.5 rounded-lg transition-all bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+        b26.className = 'px-2.5 py-1.5 rounded-lg transition-all text-gray-400 hover:text-white border border-transparent';
+      }
+    }
+
+    function setCurrency(c) {
+      state.currency = c;
+      saveState();
+      const sgdBtn = document.getElementById('cur-sgd');
+      const fcyBtn = document.getElementById('cur-fcy');
+      const prefix = document.getElementById('currency-prefix');
+      const note = document.getElementById('fcy-note');
+      if (c === 'SGD') {
+        sgdBtn.className = 'px-3 py-1 rounded-md bg-white text-black transition-all';
+        fcyBtn.className = 'px-3 py-1 rounded-md text-gray-400 hover:text-white transition-all';
+        prefix.textContent = 'S$';
+        note.classList.add('hidden');
+      } else {
+        fcyBtn.className = 'px-3 py-1 rounded-md bg-emerald-400 text-black transition-all';
+        sgdBtn.className = 'px-3 py-1 rounded-md text-gray-400 hover:text-white transition-all';
+        prefix.textContent = '≈S$';
+        note.classList.remove('hidden');
+      }
+      renderRecommendation();
+    }
+
+    function setQuickAmount(val) {
+      document.getElementById('amount-input').value = val;
+      renderRecommendation();
+    }
+
+    function setCategory(id) {
+      state.category = id;
+      saveState();
+      renderCategories();
+      renderRecommendation();
+    }
+
+    function setMethod(id) {
+      state.method = id;
+      saveState();
+      renderMethods();
+      renderRecommendation();
+    }
+
+    function switchTab(tab) {
+      ['assess', 'tracker', 'cheatsheet'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+        const nav = document.getElementById(`nav-${t}`);
+        if (t === tab) {
+          nav.className = 'flex flex-col items-center justify-center py-1.5 rounded-xl bg-emerald-500/15 text-emerald-400 transition-all';
+        } else {
+          nav.className = 'flex flex-col items-center justify-center py-1.5 rounded-xl text-gray-400 hover:text-white transition-all';
+        }
+      });
+      if (tab === 'tracker') renderTracker();
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 1800);
+    }
+
+    // ===================== CORE RECOMMENDATION ENGINE =====================
+    function getRecommendation(amt, currency, category, method, period, spend) {
+      const isFCY = currency === 'FCY';
+      const rem = {
+        uob_vs: Math.max(0, 1200 - (spend.uob_vs || 0)),
+        citi_rewards: Math.max(0, 1000 - (spend.citi_rewards || 0)),
+        uob_ladys_dining: Math.max(0, 750 - (spend.uob_ladys_dining || 0)),
+        uob_ladys_travel: Math.max(0, 750 - (spend.uob_ladys_travel || 0))
+      };
+      const trustRateLabel = period === '2026' ? '3% Stockback' : '1.3 mpd';
+      const trustReward = (a) => {
+        if (period === '2026') return `S$${(a * 0.03).toFixed(2)} in VOO Stockback (est.)`;
+        const blocks = Math.floor(a / 5);
+        return `${Math.round(blocks * 5 * 1.3).toLocaleString()} miles (S$5 blocks)`;
+      };
+
+      // 1. ATM / NETS / Cash Withdrawal
+      if (method === 'atm') {
+        return {
+          card: 'YouTrip / Revolut',
+          badge: '0% FX Fee • Physical Card',
+          accent: 'from-purple-500 to-indigo-500',
+          reward: isFCY ? 'S$400/mth free ATM (YouTrip), then 2%' : 'Use OCBC/UOB ATM card for local ATM / NETS / Cash',
+          trackKey: null,
+          warnings: [
+            'Never use Trust Freedom for ATM / NETS / Cash withdrawals — it charges an 8% cash advance fee + daily interest, and your digital card cannot access ATMs anyway.'
+          ],
+          runnerUp: { card: 'Debit / Bank ATM', note: 'For Singapore SGD ATM / NETS / Cash withdrawals.' }
+        };
+      }
+
+      // 2. Physical Card overseas (no Apple Pay available)
+      if (isFCY && method === 'chip') {
+        return {
+          card: 'YouTrip / Revolut',
+          badge: 'Physical Card',
+          accent: 'from-purple-500 to-indigo-500',
+          reward: 'Near mid-market FX • 0% markup',
+          trackKey: null,
+          warnings: [
+            'Your Trust Freedom physical card has not arrived yet, so unmanned kiosks / older Physical Card terminals require YouTrip or Revolut.'
+          ],
+          runnerUp: { card: 'Citi Prestige (Physical)', note: '2 mpd FCY — keep handy if a hotel insists on a Physical Card deposit.' }
+        };
+      }
+
+      // 3. Overseas (FCY) spend
+      if (isFCY) {
+        // Tiny overseas tap under S$5 in 2027 mode avoids S$5 rounding
+        if (period === '2027' && amt > 0 && amt < 5 && method === 'contactless') {
+          return {
+            card: 'YouTrip / Revolut',
+            badge: 'Avoids S$5 Rounding',
+            accent: 'from-purple-500 to-indigo-500',
+            reward: 'Mid-market FX (0% fee)',
+            trackKey: null,
+            warnings: ['From 1 Jan 2027, Trust Freedom awards miles in S$5 blocks — taps under S$5 earn 0 miles on Trust.'],
+            runnerUp: { card: 'Trust Freedom (Digital)', note: 'Use for FCY taps ≥ S$5 to earn 1.3 mpd with $0 FX fee.' }
+          };
+        }
+
+        // FCY Travel booking specifically
+        if (category === 'travel') {
+          if (amt <= rem.uob_ladys_travel && amt > 0 && rem.uob_ladys_travel > 0) {
+            return {
+              card: 'Trust Freedom (Digital)',
+              badge: period === '2026' ? '3% Stockback • $0 FX' : '1.3 mpd • $0 FX',
+              accent: 'from-emerald-400 to-teal-500',
+              reward: trustReward(amt),
+              trackKey: null,
+              warnings: [
+                "Avoid UOB Lady's Solitaire for FCY if you want to skip UOB's ~3.25% FX fee.",
+                period === '2027' ? 'Trust Freedom earns in S$5 blocks from 1 Jan 2027.' : '3% Stockback promo runs through 31 Dec 2026.'
+              ],
+              runnerUp: { card: "UOB Lady's Solitaire (Travel)", note: `4 mpd (≈${Math.round(amt * 4).toLocaleString()} miles) on first S$${rem.uob_ladys_travel.toFixed(0)} left — only if you value miles > ~3.25% FX fee.` }
+            };
+          }
+          return {
+            card: 'Trust Freedom (Digital)',
+            badge: period === '2026' ? '3% Stockback • $0 FX' : '1.3 mpd • $0 FX',
+            accent: 'from-emerald-400 to-teal-500',
+            reward: trustReward(amt),
+            trackKey: null,
+            warnings: [
+              'Never use Citi Rewards for travel (earns only 0.4 mpd).',
+              'Avoid letting FCY travel overflow onto UOB (~3.25% FX fee).'
+            ],
+            runnerUp: { card: 'Citi Prestige', note: `2 mpd FCY (≈${Math.round(amt * 2).toLocaleString()} miles) uncapped + travel insurance.` }
+          };
+        }
+
+        // General FCY spend (Dining, Shopping, General, etc.)
+        return {
+          card: 'Trust Freedom (Digital)',
+          badge: `${trustRateLabel} • $0 FX`,
+          accent: 'from-emerald-400 to-teal-500',
+          reward: trustReward(amt),
+          trackKey: null,
+          warnings: [
+            period === '2026'
+              ? 'Keep Apple Pay / online entry active — 3% Stockback → VOO runs through 31 Dec 2026.'
+              : 'From 1 Jan 2027, Trust Freedom earns 1.3 mpd in S$5 blocks (no fractional rounding).',
+            'Physical card not arrived yet — carry YouTrip/Revolut for Physical Card kiosks & ATM / NETS / Cash.'
+          ],
+          runnerUp: { card: 'Citi Prestige', note: `2 mpd FCY (≈${Math.round(amt * 2).toLocaleString()} miles) uncapped if paying FCY FX fee is worth the miles.` }
+        };
+      }
+
+      // 4. Local SGD Categories
+      if (category === 'petrol') {
+        const projected = (spend.uob_vs || 0) + amt;
+        const warnings = [];
+        if (projected < 1000) {
+          warnings.push(`Still S$${(1000 - projected).toFixed(0)} short of the S$1,000/statement month minimum to unlock 4 mpd.`);
+        } else if (projected > 1200) {
+          warnings.push(`Exceeds the S$1,200 monthly cap by S$${(projected - 1200).toFixed(0)}. Overflow earns 0.4 mpd.`);
+        }
+        return {
+          card: 'UOB Visa Signature',
+          badge: '4 mpd • Petrol',
+          accent: 'from-blue-500 to-indigo-500',
+          reward: `${Math.round(Math.min(amt, rem.uob_vs) * 4 + Math.max(0, amt - rem.uob_vs) * 0.4).toLocaleString()} miles (est.)`,
+          trackKey: 'uob_vs',
+          warnings,
+          runnerUp: { card: 'Citi Prestige', note: `1.3 mpd uncapped (${Math.round(amt * 1.3).toLocaleString()} miles) if you've already maxed S$1,200.` }
+        };
+      }
+
+      if (['online_shopping', 'delivery_ride', 'concerts', 'apparel'].includes(category)) {
+        const warnings = [];
+        if (category !== 'apparel' && method === 'contactless') {
+          warnings.push('Enter card details directly online instead of in-app Apple Pay / Google Pay so 4 mpd triggers cleanly.');
+        }
+        if (category === 'online_shopping' || category === 'delivery_ride') {
+          warnings.push('Pay directly by card — avoid Atome, ShopeePay Wallet, or GrabPay Wallet top-ups (excluded / 0–0.4 mpd).');
+        }
+        if (category === 'apparel') {
+          warnings.push('Applies to eligible in-store MCCs: 5311 (Dept Stores), 5611–5699 (Apparel), and 5948 (Bags/Luggage).');
+        }
+        if (rem.citi_rewards <= 0) {
+          return {
+            card: 'Citi Prestige',
+            badge: '1.3 mpd • Overflow',
+            accent: 'from-amber-500 to-orange-500',
+            reward: `${Math.round(amt * 1.3).toLocaleString()} miles (est.)`,
+            trackKey: null,
+            warnings: ['Your Citi Rewards Mastercard S$1,000/statement month cap is full.'],
+            runnerUp: { card: 'UOB Visa Signature', note: 'Only if you still need ≤S$200 contactless spend to clear the S$1,000 petrol min.' }
+          };
+        }
+        if (amt > rem.citi_rewards) {
+          warnings.push(`S$${(amt - rem.citi_rewards).toFixed(0)} exceeds your remaining Citi Rewards cap (S$${rem.citi_rewards.toFixed(0)} left).`);
+        }
+        return {
+          card: 'Citi Rewards Mastercard',
+          badge: '4 mpd • Rewards Cap',
+          accent: 'from-cyan-400 to-teal-500',
+          reward: `${Math.round(Math.min(amt, rem.citi_rewards) * 4 + Math.max(0, amt - rem.citi_rewards) * 0.4).toLocaleString()} miles (est.)`,
+          trackKey: 'citi_rewards',
+          warnings,
+          runnerUp: { card: 'Citi Prestige', note: `1.3 mpd uncapped for any overflow past S$1,000.` }
+        };
+      }
+
+      if (category === 'dining') {
+        if (rem.uob_ladys_dining <= 0) {
+          return {
+            card: 'Citi Prestige',
+            badge: '1.3 mpd • Overflow',
+            accent: 'from-amber-500 to-orange-500',
+            reward: `${Math.round(amt * 1.3).toLocaleString()} miles (est.)`,
+            trackKey: null,
+            warnings: ["UOB Lady's Solitaire Dining S$750 cap is full. Route online food delivery to Citi Rewards if cap remains."],
+            runnerUp: { card: 'Citi Rewards Mastercard', note: `4 mpd ONLY for online food delivery (S$${rem.citi_rewards.toFixed(0)} cap left).` }
+          };
+        }
+        const warnings = [];
+        if (amt > rem.uob_ladys_dining) {
+          warnings.push(`Exceeds remaining Dining cap (S$${rem.uob_ladys_dining.toFixed(0)} left). Split or overflow to Citi Prestige.`);
+        }
+        return {
+          card: "UOB Lady's Solitaire",
+          badge: '4 mpd • Dining Slot',
+          accent: 'from-pink-500 to-rose-500',
+          reward: `${Math.round(Math.min(amt, rem.uob_ladys_dining) * 4 + Math.max(0, amt - rem.uob_ladys_dining) * 0.4).toLocaleString()} miles (est.)`,
+          trackKey: 'uob_ladys_dining',
+          warnings,
+          runnerUp: { card: 'Citi Prestige', note: `1.3 mpd uncapped for amounts beyond S$750.` }
+        };
+      }
+
+      if (category === 'travel') {
+        const left = rem.uob_ladys_travel;
+        const warnings = ['Remember: NEVER put Travel on Citi Rewards — it only earns 0.4 mpd.'];
+        if (period === '2026') {
+          warnings.push("Switch your 2nd UOB Lady's Solitaire slot to Travel before 31 Dec 2026 for Q1 2027.");
+        }
+        if (left <= 0) {
+          return {
+            card: 'Citi Prestige',
+            badge: '1.3 mpd • Travel Insurance',
+            accent: 'from-amber-500 to-orange-500',
+            reward: `${Math.round(amt * 1.3).toLocaleString()} miles (est.)`,
+            trackKey: null,
+            warnings: ["UOB Lady's Solitaire Travel S$750 cap is full. Citi Prestige includes complimentary travel insurance on full flight purchases."],
+            runnerUp: null
+          };
+        }
+        if (amt > 1100) {
+          return {
+            card: 'Citi Prestige',
+            badge: '1.3 mpd • Uncapped + Insurance',
+            accent: 'from-amber-500 to-orange-500',
+            reward: `${Math.round(amt * 1.3).toLocaleString()} miles (est.)`,
+            trackKey: null,
+            warnings: [
+              ...warnings,
+              `For a single charge over S$1,100, Citi Prestige beats UOB Lady's blended rate.`,
+              `Split tip: If checkout allows splitting, put S$${left.toFixed(0)} on UOB Lady's (4 mpd) + balance on Citi Prestige.`
+            ],
+            runnerUp: { card: "UOB Lady's Solitaire (Split)", note: `4 mpd on first S$${left.toFixed(0)} (≈${Math.round(left * 4).toLocaleString()} miles).` }
+          };
+        }
+        if (amt > left) {
+          const blended = amt > 0 ? ((left * 4 + (amt - left) * 0.4) / amt).toFixed(2) : '4.00';
+          warnings.push(`Single charge S$${amt.toFixed(0)} exceeds remaining cap (S$${left.toFixed(0)}), earning a blended ${blended} mpd — still beats Prestige's 1.3 mpd up to ~S$1,100.`);
+        }
+        return {
+          card: "UOB Lady's Solitaire",
+          badge: '4 mpd • Travel Slot',
+          accent: 'from-purple-500 to-fuchsia-500',
+          reward: `${Math.round(Math.min(amt, left) * 4 + Math.max(0, amt - left) * 0.4).toLocaleString()} miles (est.)`,
+          trackKey: 'uob_ladys_travel',
+          warnings,
+          runnerUp: { card: 'Citi Prestige', note: `1.3 mpd uncapped + travel insurance for overflow over S$1,100.` }
+        };
+      }
+
+      if (category === 'fairprice') {
+        return {
+          card: 'Trust Link',
+          badge: 'Linkpoints / Supermarket',
+          accent: 'from-sky-500 to-blue-600',
+          reward: 'Linkpoints promos at FairPrice Group',
+          trackKey: null,
+          warnings: ['Outside FairPrice promos, Trust Link earns only 0.22% locally. For online supermarket orders, Citi Rewards earns 4 mpd.'],
+          runnerUp: { card: 'Citi Rewards Mastercard', note: `4 mpd if ordering groceries online (S$${rem.citi_rewards.toFixed(0)} cap left).` }
+        };
+      }
+
+      // General / Other Local Spend
+      return {
+        card: 'Citi Prestige',
+        badge: '1.3 mpd • Base Local',
+        accent: 'from-amber-500 to-orange-500',
+        reward: `${Math.round(amt * 1.3).toLocaleString()} miles (est.)`,
+        trackKey: null,
+        warnings: [],
+        runnerUp: { card: 'UOB Visa Signature', note: `Consider up to ~S$200 contactless if you still need to clear your S$1,000/mth petrol minimum.` }
+      };
+    }
+
+    // ===================== RENDER FUNCTIONS =====================
+    function renderCategories() {
+      const grid = document.getElementById('category-grid');
+      grid.innerHTML = CATEGORIES.map(c => {
+        const active = state.category === c.id;
+        return `
+          <button onclick="setCategory('${c.id}')" class="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border text-center transition-all ${
+            active
+              ? 'bg-emerald-500/15 border-emerald-400/60 text-white shadow-md shadow-emerald-500/10'
+              : 'bg-[#141821] border-white/10 text-gray-400 hover:bg-white/5 hover:text-gray-200'
+          }">
+            <svg class="w-5 h-5 ${active ? 'text-emerald-400' : 'text-gray-400'}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+              ${c.icon}
+            </svg>
+            <span class="text-[11px] font-semibold leading-tight">${c.label}</span>
+          </button>
+        `;
+      }).join('');
+      const found = CATEGORIES.find(c => c.id === state.category);
+      document.getElementById('selected-category-label').textContent = found ? found.label : '';
+    }
+
+    function renderMethods() {
+      const grid = document.getElementById('method-grid');
+      grid.innerHTML = METHODS.map(m => {
+        const active = state.method === m.id;
+        return `
+          <button onclick="setMethod('${m.id}')" class="px-2.5 py-2 rounded-xl border text-[11px] font-semibold transition-all ${
+            active
+              ? 'bg-white text-black border-white'
+              : 'bg-[#141821] border-white/10 text-gray-400 hover:text-white'
+          }">${m.label}</button>
+        `;
+      }).join('');
+    }
+
+    function renderRecommendation() {
+      const amt = parseFloat(document.getElementById('amount-input').value) || 0;
+      const rec = getRecommendation(amt, state.currency, state.category, state.method, state.period, state.spend);
+      const container = document.getElementById('recommendation-container');
+
+      const warningsHtml = rec.warnings.length
+        ? `<div class="space-y-1.5 pt-2.5 border-t border-white/10">
+            ${rec.warnings.map(w => `
+              <div class="flex items-start gap-2 text-xs text-amber-200/90 bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-2">
+                <span class="mt-0.5 shrink-0">⚠️</span>
+                <span>${w}</span>
+              </div>
+            `).join('')}
+          </div>`
+        : '';
+
+      const runnerUpHtml = rec.runnerUp
+        ? `<div class="bg-[#141821] rounded-2xl p-3.5 border border-white/10 flex items-start justify-between gap-3">
+            <div>
+              <span class="text-[10px] font-bold uppercase tracking-wider text-gray-500">Runner-Up / Overflow</span>
+              <p class="text-sm font-bold text-gray-200 mt-0.5">${rec.runnerUp.card}</p>
+              <p class="text-xs text-gray-400 mt-0.5">${rec.runnerUp.note}</p>
+            </div>
+          </div>`
+        : '';
+
+      const logBtnHtml = rec.trackKey && amt > 0
+        ? `<button onclick="logPurchase('${rec.trackKey}', ${amt}, '${rec.card.replace(/'/g, "\\'")}')" class="w-full py-2.5 rounded-xl bg-white text-black hover:bg-gray-200 text-xs font-bold transition-all active:scale-[0.99]">
+            + Log S$${amt.toFixed(2)} to ${rec.card} Cap Tracker
+          </button>`
+        : '';
+
+      container.innerHTML = `
+        <div class="relative rounded-2xl p-[1px] bg-gradient-to-br ${rec.accent} shadow-xl">
+          <div class="bg-[#141821] rounded-[15px] p-4 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400">Best Card to Use</span>
+                <h2 class="text-xl font-extrabold text-white tracking-tight mt-0.5">${rec.card}</h2>
+              </div>
+              <span class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/10 text-white border border-white/10">
+                ${rec.badge}
+              </span>
+            </div>
+
+            <div class="flex items-center justify-between bg-black/30 rounded-xl px-3.5 py-2.5 border border-white/5">
+              <span class="text-xs text-gray-400">Estimated Reward</span>
+              <span class="text-sm font-bold text-emerald-300">${rec.reward}</span>
+            </div>
+
+            ${warningsHtml}
+            ${logBtnHtml}
+          </div>
+        </div>
+        ${runnerUpHtml}
+      `;
+    }
+
+    function renderQuickCapAdjusters() {
+      const box = document.getElementById('quick-cap-adjusters');
+      box.innerHTML = Object.entries(CAPS).map(([key, meta]) => {
+        const val = state.spend[key] || 0;
+        const left = Math.max(0, meta.max - val);
+        return `
+          <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-xs font-semibold text-gray-200 truncate">${meta.name}</p>
+              <p class="text-[11px] text-gray-500">S$${left.toFixed(0)} left of S$${meta.max}</p>
+            </div>
+            <div class="flex items-center gap-1.5 bg-[#0B0D12] border border-white/10 rounded-lg px-2 py-1">
+              <span class="text-[11px] text-gray-500">Used S$</span>
+              <input type="number" min="0" max="5000" value="${val}"
+                onchange="updateSpendDirect('${key}', this.value)"
+                class="w-16 bg-transparent text-xs font-bold text-white text-right focus:outline-none" />
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateSpendDirect(key, rawVal) {
+      const num = Math.max(0, parseFloat(rawVal) || 0);
+      state.spend[key] = num;
+      saveState();
+      renderQuickCapAdjusters();
+      renderRecommendation();
+      if (!document.getElementById('tab-tracker').classList.contains('hidden')) renderTracker();
+    }
+
+    function logPurchase(trackKey, amount, cardLabel) {
+      state.spend[trackKey] = (state.spend[trackKey] || 0) + amount;
+      const catObj = CATEGORIES.find(c => c.id === state.category);
+      state.logs.unshift({
+        id: Date.now(),
+        card: cardLabel,
+        key: trackKey,
+        category: catObj ? catObj.label : state.category,
+        amount,
+        date: new Date().toLocaleDateString('en-SG', { day: 'numeric', month: 'short' })
+      });
+      if (state.logs.length > 30) state.logs.pop();
+      saveState();
+      renderQuickCapAdjusters();
+      renderRecommendation();
+      showToast(`Logged S$${amount.toFixed(2)} to ${cardLabel}`);
+    }
+
+    function renderTracker() {
+      const container = document.getElementById('tracker-cards');
+      container.innerHTML = Object.entries(CAPS).map(([key, meta]) => {
+        const used = state.spend[key] || 0;
+        const pct = Math.min(100, (used / meta.max) * 100);
+        const rem = Math.max(0, meta.max - used);
+        const minHit = meta.min > 0 && used >= meta.min;
+        const over = used > meta.max;
+        return `
+          <div class="bg-[#141821] rounded-2xl p-4 border border-white/10 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-white">${meta.name}</h3>
+                <p class="text-[11px] text-gray-400">${meta.sub}</p>
+              </div>
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${over ? 'bg-rose-500/20 text-rose-300' : meta.badge}">
+                ${over ? 'Over Cap' : `S$${rem.toFixed(0)} left`}
+              </span>
+            </div>
+
+            <div class="w-full h-2.5 bg-white/5 rounded-full overflow-hidden">
+              <div class="h-full rounded-full bg-gradient-to-r ${over ? 'from-rose-500 to-red-500' : meta.color} transition-all duration-300" style="width:${pct}%"></div>
+            </div>
+
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-gray-300 font-semibold">S$${used.toFixed(2)} <span class="text-gray-500 font-normal">/ S$${meta.max}</span></span>
+              <div class="flex items-center gap-1.5">
+                ${meta.min > 0 ? `<span class="text-[10px] font-semibold ${minHit ? 'text-emerald-400' : 'text-amber-400'}">${minHit ? '✓ Min S$1k met' : `Need S$${(meta.min - used).toFixed(0)} for min`}</span>` : ''}
+                <button onclick="updateSpendDirect('${key}', ${used + 50})" class="px-2 py-0.5 rounded-md bg-white/5 hover:bg-white/10 text-[11px] text-gray-300 font-semibold">+50</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('log-count').textContent = `${state.logs.length} entr${state.logs.length === 1 ? 'y' : 'ies'}`;
+      const logsEl = document.getElementById('recent-logs');
+      if (!state.logs.length) {
+        logsEl.innerHTML = `<p class="text-xs text-gray-500 py-3 text-center">No purchases logged yet this month.</p>`;
+      } else {
+        logsEl.innerHTML = state.logs.map(l => `
+          <div class="flex items-center justify-between text-xs py-2 border-b border-white/5 last:border-0">
+            <div>
+              <p class="font-semibold text-gray-200">${l.card}</p>
+              <p class="text-[11px] text-gray-500">${l.category} • ${l.date}</p>
+            </div>
+            <span class="font-bold text-white">S$${Number(l.amount).toFixed(2)}</span>
+          </div>
+        `).join('');
+      }
+    }
+
+    function renderCheatSheet() {
+      document.getElementById('cheatsheet-list').innerHTML = CHEATSHEET_ITEMS.map(item => `
+        <div class="rounded-2xl p-3.5 border ${item.accent} space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-white">${item.card}</h3>
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${item.badge}">${item.rate}</span>
+          </div>
+          <p class="text-xs text-gray-200 font-medium">${item.cats}</p>
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-gray-400">
+            <span><strong class="text-gray-300">Cap:</strong> ${item.cap}</span>
+          </div>
+          <p class="text-[11px] text-gray-400 pt-0.5">${item.note}</p>
+        </div>
+      `).join('');
+    }
+
+    function openResetModal() {
+      const m = document.getElementById('reset-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+    function closeResetModal() {
+      const m = document.getElementById('reset-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+    function confirmResetMonth() {
+      state.spend = { uob_vs: 0, citi_rewards: 0, uob_ladys_dining: 0, uob_ladys_travel: 0 };
+      state.logs = [];
+      saveState();
+      closeResetModal();
+      renderQuickCapAdjusters();
+      renderTracker();
+      renderRecommendation();
+      showToast('Monthly caps reset!');
+    }
+
+    // ===================== INIT =====================
+    window.addEventListener('DOMContentLoaded', () => {
+      updatePeriodUI();
+      setCurrency(state.currency);
+      renderCategories();
+      renderMethods();
+      renderQuickCapAdjusters();
+      renderCheatSheet();
+      renderRecommendation();
+    });
+  </script>
+</body>
+</html>
